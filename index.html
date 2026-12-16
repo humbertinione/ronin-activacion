@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ronin's Oath DS · Activación</title>
+<style>
+  :root { --bg:#120c06; --panel:#1c1510; --line:#57534e; --gold:#fbbf24; --text:#e7dcc7; --dim:#a8a29e; --ok:#4ade80; --bad:#f87171; --red:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background: radial-gradient(circle at 50% 0%, #3a1a10 0%, var(--bg) 60%); color:var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; min-height:100vh; }
+  main { max-width: 620px; margin: 0 auto; padding: 32px 18px 60px; }
+  h1 { font-size: 26px; margin: 0; color: var(--gold); letter-spacing: .5px; }
+  .sub { color: var(--dim); margin: 4px 0 26px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+  .card.off { opacity: .45; pointer-events: none; }
+  .step { display:inline-block; background: var(--red); color:#fff; font-weight:700; border-radius: 999px; width:28px; height:28px; text-align:center; line-height:28px; margin-right:8px; }
+  h2 { font-size: 18px; margin: 0 0 12px; display:flex; align-items:center; }
+  label { display:block; font-size: 14px; color: var(--dim); margin: 12px 0 4px; }
+  input { width:100%; padding: 11px 12px; font: 600 18px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1.5px; text-transform: uppercase; background:#0c0a09; color:#fff; border:1px solid var(--line); border-radius: 8px; }
+  input:focus { outline: 2px solid var(--gold); border-color: transparent; }
+  button { margin-top: 16px; width:100%; padding: 12px; font-size: 16px; font-weight: 700; color:#fff; background: var(--red); border: 0; border-radius: 8px; cursor: pointer; }
+  button:disabled { background:#44403c; cursor: wait; }
+  .code { margin-top: 16px; text-align:center; font: 700 30px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 3px; color: #fde68a; background:#0c0a09; border:1px dashed var(--gold); border-radius: 10px; padding: 14px; user-select: all; }
+  .msg { margin-top: 12px; font-size: 15px; }
+  .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); }
+  .help { font-size: 14px; color: var(--dim); }
+  .help b { color: var(--text); }
+  footer { color: #78716c; font-size: 13px; text-align:center; margin-top: 30px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ronin's Oath · Nintendo DS</h1>
+  <p class="sub">Activa tu copia en tu consola (DS, DSi o 3DS en modo DS).</p>
+
+  <div class="card">
+    <h2><span class="step">1</span>Clave de compra y MAC</h2>
+    <p class="help">La <b>clave de compra</b> aparece en tu página de descarga de itch.io (pulsa “Claim key” / “Obtener clave”). La <b>MAC</b> aparece en la pantalla de activación del juego en tu DS.</p>
+    <label for="lic">Clave de compra (itch.io)</label>
+    <input id="lic" placeholder="RO-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false">
+    <label for="mac">MAC de la consola</label>
+    <input id="mac" placeholder="00:09:BF:12:34:56" autocomplete="off" spellcheck="false">
+    <button id="b1">Obtener código de consola</button>
+    <div id="m1" class="msg"></div>
+    <div id="c1" class="code" hidden></div>
+    <p id="h1" class="help" hidden>Escribe este código en tu DS. La DS te mostrará un <b>código de confirmación</b>: escríbelo en el paso 2.</p>
+  </div>
+
+  <div class="card off" id="card2">
+    <h2><span class="step">2</span>Código de confirmación</h2>
+    <label for="conf">Código de confirmación (lo muestra la DS)</label>
+    <input id="conf" placeholder="XXXXX-XXXXX" autocomplete="off" spellcheck="false">
+    <button id="b2">Obtener código final</button>
+    <div id="m2" class="msg"></div>
+    <div id="c2" class="code" hidden></div>
+    <p id="h2" class="help" hidden>Escribe este <b>código final</b> en tu DS para empezar a jugar. Guárdalo: si borras la tarjeta SD o el guardado, puedes volver a escribirlo en <b>esta misma consola</b> cuantas veces quieras.</p>
+  </div>
+
+  <p class="help">Cada compra se puede activar en <b>1 consola + 2 más gratis</b> (por si cambias de consola). Para más consolas hace falta otra compra.</p>
+  <footer>MetalCubeBit</footer>
+</main>
+<script>
+// Cambia esta dirección por la de tu Worker de Cloudflare:
+const SERVIDOR = "https://ronin-activacion.cuentadeusadejosededark.workers.dev";
+
+const $ = id => document.getElementById(id);
+async function call(path, data) {
+  const r = await fetch(SERVIDOR + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  return r.json();
+}
+function show(msgId, text, ok) { const m = $(msgId); m.textContent = text; m.className = "msg " + (ok ? "ok" : "bad"); }
+$("b1").onclick = async () => {
+  const b = $("b1"); b.disabled = true; $("c1").hidden = $("h1").hidden = true; show("m1", "", true);
+  try {
+    const r = await call("/paso1", { licencia: $("lic").value, mac: $("mac").value });
+    if (!r.ok) { show("m1", r.error, false); return; }
+    $("c1").textContent = r.codigo; $("c1").hidden = $("h1").hidden = false;
+    show("m1", r.yaActivada ? "Esta consola ya estaba registrada con tu clave." : `Consolas usadas con esta clave: ${r.usadas} de ${r.maximo}.`, true);
+    $("card2").classList.remove("off");
+  } catch (e) { show("m1", "No se pudo conectar con el servidor. Inténtalo de nuevo.", false); }
+  finally { b.disabled = false; }
+};
+$("b2").onclick = async () => {
+  const b = $("b2"); b.disabled = true; $("c2").hidden = $("h2").hidden = true; show("m2", "", true);
+  try {
+    const r = await call("/paso2", { licencia: $("lic").value, mac: $("mac").value, confirmacion: $("conf").value });
+    if (!r.ok) { show("m2", r.error, false); return; }
+    $("c2").textContent = r.codigo; $("c2").hidden = $("h2").hidden = false;
+    show("m2", `¡Listo! Consolas usadas con esta clave: ${r.usadas} de ${r.maximo}.`, true);
+  } catch (e) { show("m2", "No se pudo conectar con el servidor. Inténtalo de nuevo.", false); }
+  finally { b.disabled = false; }
+};
+</script>
+</body>
+</html>
